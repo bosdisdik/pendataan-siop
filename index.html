@@ -140,7 +140,7 @@
     </div>
     <div id="kosong" class="kosong">Belum ada data tersimpan.</div>
   </div>
-  <p class="hint" style="text-align:center">Data tersimpan di browser perangkat ini (sama seperti aplikasi Pendataan Rekening Koran). Database sekolah: 1.506 satuan pendidikan dari DATA_SIOP.xlsx.</p>
+  <p class="hint" style="text-align:center">Data yang diisi terkirim ke Dinas Pendidikan Kabupaten Deli Serdang dan tersimpan juga di browser perangkat ini sebagai cadangan. Database sekolah: 1.506 satuan pendidikan dari DATA_SIOP.xlsx.</p>
 </main>
 <script>
 "use strict";
@@ -185,6 +185,40 @@ function idbDel(kunci) {
 }
 
 const $ = id => document.getElementById(id);
+
+// === PENGIRIMAN TERPUSAT KE DINAS ===
+// Alamat Web App Google Apps Script milik Dinas Pendidikan.
+// Selama masih berisi https://script.google.com/macros/s/AKfycbwmVpKwuMKbM3uSSbRKUMsWynPB_bOH-U3A0Ud6ACwZhizDcf2jFY1HZV1V688YfLmq/exec, aplikasi berjalan lokal seperti biasa.
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwmVpKwuMKbM3uSSbRKUMsWynPB_bOH-U3A0Ud6ACwZhizDcf2jFY1HZV1V688YfLmq/exec';
+
+function blobKeBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+    fr.onerror = reject;
+    fr.readAsDataURL(blob);
+  });
+}
+
+async function kirimKeDinas(rec, berkas) {
+  if (!SCRIPT_URL || SCRIPT_URL.indexOf('http') !== 0) return false;
+  try {
+    const payload = { npsn: rec.npsn, kecamatan: rec.kecamatan, jenjang: rec.jenjang,
+      nama: rec.nama, kepala: rec.kepala, hp: rec.hp, nomorSiop: rec.nomorSiop,
+      tanggal: rec.tglBerlaku, status: rec.statusSiop, alasan: rec.alasan || '' };
+    if (berkas) {
+      payload.fileBase64 = await blobKeBase64(berkas);
+      payload.fileMime = berkas.type || 'application/octet-stream';
+      payload.fileName = 'SIOP-' + rec.npsn + '-' + (berkas.name || 'file');
+    }
+    await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload) });
+    rec.terkirim = true;
+    localStorage.setItem(KUNCI, JSON.stringify(data));
+    return true;
+  } catch (e) { return false; }
+}
 
 // datalist NPSN
 const dl = $('daftarNpsn');
@@ -236,9 +270,11 @@ function tampilkan() {
   $('tbody').innerHTML = baris.map(r =>
     '<tr><td>' + r.npsn + '</td><td>' + r.nama + '<br><small>' + r.jenjang + '</small></td><td>' + r.kecamatan +
     '</td><td>' + r.kepala + '</td><td>' + r.hp + '</td><td>' + r.nomorSiop + '</td><td>' + formatTgl(r.tglBerlaku) +
-    '</td><td><span class="badge ' + (r.statusSiop === 'Aktif' ? 'aktif' : 'tidak') + '">' + r.statusSiop + '</span></td>' +
+    '</td><td><span class="badge ' + (r.statusSiop === 'Aktif' ? 'aktif' : 'tidak') + '">' + r.statusSiop + '</span>' +
+    '<br><small>' + (r.terkirim ? '&#10003; Terkirim ke Dinas' : 'Di perangkat ini') + '</small></td>' +
     '<td>' + (r.adaFile ? '<button class="btn-kecil btn-lihat" data-lihat="' + r.id + '">Lihat/Unduh</button>' : '-') + '</td>' +
-    '<td><button class="btn-kecil btn-hapus" data-hapus="' + r.id + '">Hapus</button></td></tr>').join('');
+    '<td>' + (r.terkirim ? '' : '<button class="btn-kecil btn-lihat" data-kirim="' + r.id + '">Kirim</button> ') +
+    '<button class="btn-kecil btn-hapus" data-hapus="' + r.id + '">Hapus</button></td></tr>').join('');
 }
 $('cari').addEventListener('input', tampilkan);
 
@@ -262,7 +298,13 @@ $('btnSimpan').addEventListener('click', async () => {
   if (berkas) { try { await idbSet(rec.id, berkas); } catch (e) { /* file gagal disimpan, data tetap lanjut */ } }
   data.push(rec);
   localStorage.setItem(KUNCI, JSON.stringify(data));
-  pesan.textContent = '✓ Data ' + rec.nama + ' berhasil disimpan.';
+  pesan.textContent = 'Data ' + rec.nama + ' tersimpan. Mengirim ke Dinas...';
+  pesan.className = 'ketemu ok';
+  tampilkan();
+  const terkirim = await kirimKeDinas(rec, berkas);
+  pesan.textContent = terkirim
+    ? '\u2713 Data ' + rec.nama + ' berhasil disimpan dan terkirim ke Dinas.'
+    : 'Data ' + rec.nama + ' tersimpan di perangkat ini (belum terkirim ke Dinas \u2014 periksa jaringan, lalu tekan tombol Kirim pada daftar).';
   pesan.className = 'ketemu ok';
   ['kepala','hp','nomorSiop','alasan'].forEach(id => { $(id).value = ''; });
   $('tglBerlaku').value = ''; $('statusSiop').value = ''; $('fileSiop').value = '';
@@ -272,6 +314,18 @@ $('btnSimpan').addEventListener('click', async () => {
 $('tbody').addEventListener('click', async e => {
   const lihat = e.target.getAttribute('data-lihat');
   const hapus = e.target.getAttribute('data-hapus');
+  const kirim = e.target.getAttribute('data-kirim');
+  if (kirim) {
+    const rec = data.find(r => r.id === kirim);
+    if (rec) {
+      e.target.textContent = 'Mengirim...'; e.target.disabled = true;
+      let blob = null;
+      try { blob = await idbGet(kirim); } catch (err) {}
+      const ok = await kirimKeDinas(rec, blob);
+      if (!ok) alert('Pengiriman belum berhasil. Periksa jaringan internet lalu coba lagi.');
+      tampilkan();
+    }
+  }
   if (lihat) {
     const rec = data.find(r => r.id === lihat);
     const blob = await idbGet(lihat);
