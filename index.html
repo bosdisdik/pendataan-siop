@@ -76,6 +76,7 @@
     <label for="alasan">Alasan SIOP Belum Diperpanjang</label>
     <select id="alasan">
       <option value="">— Pilih —</option>
+      <option>Siop Aktif</option>
       <option>1.Telat/Lupa</option>
       <option>2.Syarat Belum Lengkap</option>
       <option>3.Belum/Tidak Terakreditasi</option>
@@ -180,6 +181,15 @@ function cekNpsn() {
 }
 $('npsn').addEventListener('input', cekNpsn);
 $('npsn').addEventListener('change', cekNpsn);
+
+// Status Aktif -> alasan otomatis "Siop Aktif"; Status Tidak Aktif -> alasan dikosongkan bila masih "Siop Aktif"
+$('statusSiop').addEventListener('change', () => {
+  if ($('statusSiop').value === 'Aktif') {
+    $('alasan').value = 'Siop Aktif';
+  } else if ($('alasan').value === 'Siop Aktif') {
+    $('alasan').value = '';
+  }
+});
 
 function formatTgl(iso) {
   if (!iso) return '-';
