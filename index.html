@@ -100,7 +100,7 @@
       <option value="Aktif">Aktif</option>
       <option value="Tidak Aktif">Tidak Aktif</option>
     </select>
-    <label for="alasan">Alasan SIOP Belum Diperpanjang</label>
+    <label for="alasan">Alasan SIOP Belum Diperpanjang *</label>
     <select id="alasan">
       <option value="">— Pilih —</option>
       <option>Siop Aktif</option>
@@ -114,8 +114,8 @@
       <option>8.Sekolah Tidak Aktif/Tutup Sementara</option>
       <option>9.Siop Masih Dalam Pengurusan</option>
     </select>
-    <div class="hint">Diisi jika SIOP tidak aktif / belum diperpanjang. Pilihan sesuai daftar di file DATA_SIOP.xlsx.</div>
-    <label for="fileSiop">Upload SIOP (PDF / JPG / PNG)</label>
+    <div class="hint">Wajib diisi. Jika status SIOP Aktif, pilihan ini terisi otomatis &quot;Siop Aktif&quot;.</div>
+    <label for="fileSiop">Upload SIOP (PDF / JPG / PNG) *</label>
     <input id="fileSiop" type="file" accept=".pdf,.jpg,.jpeg,.png">
     <button class="btn-simpan" id="btnSimpan">Simpan Data</button>
     <div id="pesan" class="ketemu"></div>
@@ -282,8 +282,17 @@ $('btnSimpan').addEventListener('click', async () => {
   const kepala = $('kepala').value.trim(), hp = $('hp').value.trim(),
         nomorSiop = $('nomorSiop').value.trim(), tglBerlaku = $('tglBerlaku').value,
         statusSiop = $('statusSiop').value, alasan = $('alasan').value.trim();
-  if (!kepala || !hp || !nomorSiop || !tglBerlaku || !statusSiop) {
-    pesan.textContent = 'Semua kolom bertanda * wajib diisi.'; pesan.className = 'ketemu no'; return;
+  const kurang = [];
+  if (!kepala) kurang.push('Nama Kepala Sekolah');
+  if (!hp) kurang.push('No. HP / WA');
+  if (!nomorSiop) kurang.push('Nomor Surat Izin Operasional');
+  if (!tglBerlaku) kurang.push('Tanggal Berlaku SIOP');
+  if (!statusSiop) kurang.push('Status SIOP Aktif / Tidak Aktif');
+  if (!alasan) kurang.push('Alasan SIOP Belum Diperpanjang');
+  if (!$('fileSiop').files[0]) kurang.push('Upload File SIOP');
+  if (kurang.length) {
+    pesan.textContent = 'Semua kolom wajib diisi. Yang masih kosong: ' + kurang.join(', ') + '.';
+    pesan.className = 'ketemu no'; return;
   }
   if (data.some(r => r.npsn === sekolahDipilih[0])) {
     if (!confirm('Sekolah ini sudah pernah mengisi data. Timpa data lama dengan yang baru?')) return;
