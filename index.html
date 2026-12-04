@@ -138,7 +138,13 @@
     </div>
     <div id="kosong" class="kosong">Belum ada data tersimpan.</div>
   </div>
-  <p class="hint" style="text-align:center">Data yang diisi terkirim ke Dinas Pendidikan Kabupaten Deli Serdang dan tersimpan juga di browser perangkat ini sebagai cadangan. Database sekolah: 1.506 satuan pendidikan dari DATA_SIOP.xlsx.</p>
+
+  <div class="card">
+    <h2>Persentase Data yang Sudah Masuk per Jenjang</h2>
+    <div id="statistikJenjang"><div class="kosong">Memuat statistik...</div></div>
+    <div class="hint">Diperbarui otomatis dari data yang diterima Dinas Pendidikan Kabupaten Deli Serdang.</div>
+  </div>
+  <p class="hint" style="text-align:center">Data yang diisi terkirim ke Dinas Pendidikan Kabupaten Deli Serdang dan tersimpan juga di browser perangkat ini sebagai cadangan. Database sekolah: 1.711 satuan pendidikan swasta se-Kabupaten Deli Serdang.</p>
 </main>
 <script>
 "use strict";
@@ -372,6 +378,41 @@ $('btnCsv').addEventListener('click', () => {
 
 bukaIdb().finally(tampilkan);
 tampilkan();
+</script>
+
+<script>
+// ===== STATISTIK DATA MASUK PER JENJANG (dari penerima terpusat) =====
+(function () {
+  var wadah = document.getElementById('statistikJenjang');
+  if (!wadah) return;
+  function gagal() { wadah.innerHTML = '<div class="kosong">Statistik belum dapat dimuat. Periksa jaringan internet lalu muat ulang halaman.</div>'; }
+  function baris(label, masuk, total, tebal) {
+    var persen = total > 0 ? Math.round(masuk / total * 1000) / 10 : 0;
+    var lebar = Math.min(100, persen);
+    var gaya = tebal ? 'font-weight:700;' : '';
+    return '<div style="margin:10px 0;">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;' + gaya + '">' +
+      '<span>' + label + '</span><span>' + masuk + ' dari ' + total + ' (' + String(persen).replace('.', ',') + '%)</span></div>' +
+      '<div style="background:#e5e7eb;border-radius:999px;height:12px;overflow:hidden;margin-top:4px;">' +
+      '<div style="background:#2563eb;height:100%;width:' + lebar + '%;"></div></div></div>';
+  }
+  window.cbStatistikSiop = function (res) {
+    if (!res || !res.ok) { gagal(); return; }
+    var totalDb = {}, semuaDb = 0;
+    DB_SEKOLAH.forEach(function (s) { totalDb[s[2]] = (totalDb[s[2]] || 0) + 1; semuaDb++; });
+    var urutan = Object.keys(totalDb).sort(function (a, b) { return totalDb[b] - totalDb[a]; });
+    var html = baris('SEMUA JENJANG', res.total || 0, semuaDb, true);
+    urutan.forEach(function (j) {
+      var masuk = (res.perJenjang && res.perJenjang[j]) || 0;
+      html += baris(j, masuk, totalDb[j], false);
+    });
+    wadah.innerHTML = html;
+  };
+  var scr = document.createElement('script');
+  scr.src = SCRIPT_URL + '?mode=statistik&callback=cbStatistikSiop';
+  scr.onerror = gagal;
+  document.body.appendChild(scr);
+})();
 </script>
 </body>
 </html>
