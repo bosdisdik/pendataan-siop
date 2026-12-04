@@ -400,7 +400,7 @@ tampilkan();
     if (!res || !res.ok) { gagal(); return; }
     var totalDb = {}, semuaDb = 0;
     DB_SEKOLAH.forEach(function (s) { totalDb[s[2]] = (totalDb[s[2]] || 0) + 1; semuaDb++; });
-    var urutan = Object.keys(totalDb).sort(function (a, b) { return totalDb[b] - totalDb[a]; });
+    var urutan = Object.keys(totalDb).sort(function (a, b) { return a.localeCompare(b); });
     var html = baris('SEMUA JENJANG', res.total || 0, semuaDb, true);
     urutan.forEach(function (j) {
       var masuk = (res.perJenjang && res.perJenjang[j]) || 0;
